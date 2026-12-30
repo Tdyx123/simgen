@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simgen"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "opencv-contrib-python>=4.8", "mujoco>=3.3", "gymnasium", "PyYAML", "h5py"]
+
+[project.optional-dependencies]
+sam = ["torch", "torchvision", "transformers>=5", "pillow"]
+mesh = ["fast-simplification>=0.1"]
+
+[tool.setuptools]
+packages = ["simgen", "simgen.demogen"]
+
+[tool.setuptools.package-data]
+simgen = ["assets/*"]
+"simgen.demogen" = ["report.html"]

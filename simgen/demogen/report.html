@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimGen · 采摘示范验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1320px;padding:32px;background:#f4f5f1;color:#172c2d;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav,header,.tools,.row,.key{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav,header{justify-content:space-between}
+nav{border-bottom:1px solid #ccd7d2;padding-bottom:14px}nav strong{letter-spacing:2px}a{color:#006d63;text-decoration:none}a:hover{text-decoration:underline}
+h1{margin:18px 0 4px;font-size:30px}h2{font-size:17px;margin:0 0 10px}p{margin:6px 0 14px}small,p,.hint{color:#536464}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}.card,section,aside{background:white;padding:18px;border:1px solid #e2e7e3;border-radius:14px;min-width:0}
+.card b{font-size:32px;display:block;letter-spacing:-1px}.card:first-child{color:white;background:#124f48}.card:first-child small{color:#d1ede4}
+main{display:grid;grid-template-columns:minmax(310px,2fr) minmax(0,3fr);gap:14px}button,select,input{font:inherit;color:inherit;border:1px solid #d8e0dd;background:#fff;border-radius:7px;padding:6px 9px;max-width:100%}button{cursor:pointer}button:hover,button.selected{background:#e3f3ed;color:#074b3d}button.selected{border-color:#79b19b}
+.tools{gap:6px;margin-bottom:12px}.tools input{flex:1;min-width:100px}
+#list{max-height:770px;overflow:auto;padding-right:6px}#list button{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;font-size:14px;margin-bottom:4px;text-align:center;gap:5px;padding:9px 2px}
+#list button span:nth-child(3){font-weight:600}.gold{color:#925b09}.silver{color:#536683}
+.row{display:grid;grid-template-columns:105px 1fr 42px;gap:8px;font-size:14px;margin:5px 0}
+meter{width:100%;height:10px;appearance:none;background:#edf2ef;border:0}meter::-webkit-meter-bar{background:#edf2ef;border:none}meter::-webkit-meter-optimum-value{background:#228577}meter::-moz-meter-bar{background:#228577}
+#failure meter::-webkit-meter-optimum-value{background:#c9794d}video{width:100%;max-height:340px;background:#162523;border-radius:9px}#chart{width:100%;display:block}
+.key{font-size:13px;gap:8px}#events button{font-size:13px;padding:3px 5px}.legend{display:inline-block;margin-right:13px}
+#layout{width:100%;height:185px}#note{padding:10px 0}footer{padding:18px 0;font-size:14px;color:#566}
+@media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{grid-template-columns:1fr}#list{max-height:235px}body{padding:16px}}
+@media(max-width:540px){.card,section,aside{padding:12px}.grid{gap:8px}.card b{font-size:23px}.grid aside{grid-column:span 2}h1{font-size:23px}}
+</style>
+<nav><strong>SIMGEN　/　PIPER-X</strong><div><a href="summary.json">统计 JSON</a>　<a href="attempts.jsonl">尝试记录</a>　<a href="manifest.json">数据清单</a></div></nav>
+<header><div><h1>草莓采摘示范验收</h1><p id="sub"></p></div></header>
+<div class="grid" id="numbers"></div>
+<div class="grid">
+<aside><h2>来源分布</h2><div id="sources"></div></aside>
+<aside><h2>场景难度</h2><div id="levels"></div><small>每级显示发布条数。通过率按该级全部尝试计算。</small></aside>
+<aside><h2>失败原因</h2><div id="failure"></div></aside>
+<aside><h2>目标果心分布 · XY</h2><canvas id="layout" width="460" height="340"></canvas></aside>
+</div>
+<p id="note"></p>
+<main>
+<section>
+<h2>已发布示范 <small id="total"></small></h2>
+<div class="tools">
+<select id="grade" aria-label="质量"><option value="">全部质量</option><option>Gold</option><option>Silver</option></select>
+<select id="level" aria-label="难度"><option value="">全部难度</option></select>
+<input id="query" placeholder="编号或来源" aria-label="搜索示范">
+</div>
+<p class="hint">编号　　难度　　质量　　来源　　微扰</p><div id="list"></div>
+</section>
+<section id="detail">
+<header><h2 id="title"></h2><div id="links"></div></header>
+<p id="meta"></p>
+<video controls preload="metadata" id="preview" muted playsinline></video><p id="novideo">此条保存了物理状态，可离线渲染腕部图像。</p>
+<div id="events" class="tools"></div>
+<h2>接触过程</h2>
+<div class="key"><span style="color:#bb5c23">● 果心到 TCP（0–100 mm）</span><span style="color:#16776a">● 左指（0–10 N）</span><span style="color:#5357aa">● 右指（0–10 N）</span></div>
+<img id="chart" alt="果心和双指接触曲线">
+<small>背景交替表示接近、抓取、拉脱、搬运、释放和稳定。曲线超出量程时截断显示。</small>
+<p id="metrics"></p>
+</section>
+</main>
+<footer>成功要求正确采摘、完整搬运、释放、稳定入杯并通过独立动作重放。Gold 要求至少五次微扰复测且成功率达到 80%。重建可能使用闭爪或释放位置辅助定位。所有统计仅反映当前仿真环境。</footer>
+<script>
+const {stats:s,episodes:all,extended}=__PAYLOAD__;
+const $=id=>document.getElementById(id), pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+const sum=o=>Object.values(o).reduce((x,y)=>x+y,0);
+const names={grasp:'抓取',early_drop:'提前掉果',detach:'拉脱',overlap:'布局重叠',collision:'刚性碰撞',transport:'搬运',wrong_fruit:'误摘',settle:'未稳定',planning_endpoint:'规划端点',planning:'规划失败',ik:'逆运动学',duplicate:'重复',fruit_overlap:'果实重叠',fruit_cup:'果杯间距',branch:'枝条范围',action_bounds:'关节限位'};
+const cards=[['合格示范',s.published,s.attempts+' 次尝试'],['发布率',pct(s.published,s.attempts),'含布局和规划失败'],['Gold',s.grades.Gold||0,(s.grades.Silver||0)+' 条 Silver'],['微扰成功率',pct(s.perturbation_results.success||0,sum(s.perturbation_results)),(s.perturbation_results.success||0)+' / '+sum(s.perturbation_results)]];
+for(const [label,n,detail] of cards){const card=document.createElement('div');card.className='card';card.innerHTML=label+'<b>'+n+'</b><small>'+detail+'</small>';$('numbers').append(card)}
+$('sub').textContent='MuJoCo · 100 Hz 关节控制 · '+s.visual_count+' 条含腕部 RGB · 重放最大误差 '+s.max_replay_error;
+function bars(id,values){
+ const max=Math.max(...Object.values(values));
+ for(const [label,n] of Object.entries(values).sort((a,b)=>b[1]-a[1])){
+ const row=document.createElement('div');row.className='row';
+ const name=document.createElement('span');name.textContent=id==='sources'?label.slice(-6):id==='levels'?label+'　'+pct(n,s.attempts_by_level[label]):(names[label]||label);
+ const bar=document.createElement('meter');bar.max=max;bar.value=n;row.append(name,bar,n+'');$(id).append(row)
+ }}
+bars('sources',s.sources);bars('levels',s.levels);bars('failure',s.failures);
+for(const k of Object.keys(s.levels).sort())$('level').add(new Option(k,k));
+if(extended)$('note').textContent='额外静置诊断中，'+extended.total+' 次原时限内未稳定的微扰回放有 '+extended.success+' 次在保持末帧动作 1 秒内成功。此项不参与质量评级。';
+let current;
+function scatter(rows){
+ const ctx=$('layout').getContext('2d');ctx.clearRect(0,0,460,340);
+ ctx.font='20px system-ui';ctx.fillStyle='#536464';ctx.strokeStyle='#dbe4e0';
+ if(!all.length)return;
+ const bounds=[0,1].map(k=>{let v=all.map(r=>r.fruit[k]*1000);return [Math.floor(Math.min(...v)/10)*10-10,Math.ceil(Math.max(...v)/10)*10+10]});
+ const xy=(v,k)=>(v-bounds[k][0])/(bounds[k][1]-bounds[k][0]);
+ for(let i=0;i<=4;i++){
+ let x=72+88*i,y=280-60*i;
+ ctx.beginPath();ctx.moveTo(x,40);ctx.lineTo(x,280);ctx.moveTo(72,y);ctx.lineTo(424,y);ctx.stroke();
+ ctx.fillText(Math.round(bounds[0][0]+i*(bounds[0][1]-bounds[0][0])/4),x-12,307);
+ ctx.fillText(Math.round(bounds[1][0]+i*(bounds[1][1]-bounds[1][0])/4),5,y+6)
+ }
+ ctx.fillText('mm',389,332);
+ for(const r of [...rows,...(current?[current]:[])]){
+ const active=r===current;ctx.fillStyle=active?'#c34324':'#17766c94';ctx.beginPath();ctx.arc(72+352*xy(r.fruit[0]*1000,0),280-240*xy(r.fruit[1]*1000,1),active?8:4,0,Math.PI*2);ctx.fill()
+ }}
+function select(r,button,rows){
+ current=r;document.querySelector('#list .selected')?.classList.remove('selected');button.classList.add('selected');scatter(rows);
+ const d=r.id;$('title').textContent=d+' · '+r.grade;
+ $('links').innerHTML='<a href="'+d+'/metadata.json">元数据</a>　<a href="'+d+'/demo.hdf5">HDF5</a>';
+ $('meta').textContent='布局 '+r.layout.slice(-6)+'　动作 '+r.source.slice(-6)+'　'+r.method+'　'+r.level;
+ const video=$('preview');video.pause();video.hidden=!r.video;$('novideo').hidden=!!r.video;
+ if(r.video)video.src=d+'/'+r.video;else video.removeAttribute('src');
+ $('chart').src=d+'/contacts.svg';$('events').replaceChildren();
+ for(const [k,v] of Object.entries({grasped:'抓稳',detached:'拉脱',released:'松开',in_cup:'入杯',success:'稳定'})){
+ const b=document.createElement('button');const t=r.events[k]/100;b.textContent=v+' '+t.toFixed(2)+' s';b.disabled=!r.video;b.onclick=()=>{video.currentTime=t};$('events').append(b)}
+ $('metrics').textContent='搬运时果心最大距离 '+(r.distance*1000).toFixed(1)+' mm　微扰 '+r.hits+'/'+r.trials+'　重放误差 '+r.error;
+}
+function filter(){
+ const query=$('query').value.trim();
+ const rows=all.filter(r=>(!$('grade').value||r.grade===$('grade').value)&&(!$('level').value||r.level===$('level').value)&&[r.id,r.source,r.layout].some(x=>x.includes(query)));
+ $('total').textContent=rows.length+' / '+all.length;$('list').replaceChildren();$('detail').hidden=!rows.length;
+ current=null;scatter(rows);
+ for(const r of rows){
+ const b=document.createElement('button');
+ for(const v of [r.id.slice(-6),r.level,r.grade,r.source.slice(-6),r.hits+'/'+r.trials]){
+ const cell=document.createElement('span');cell.textContent=v;if(v===r.grade)cell.className=v.toLowerCase();b.append(cell)}
+ b.onclick=()=>select(r,b,rows);$('list').append(b)
+ }
+ $('list').firstChild?.click()
+}
+for(const id of ['grade','level','query'])$(id).oninput=filter;
+filter()
+</script>
+</html>
